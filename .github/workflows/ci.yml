@@ -114,3 +114,23 @@ jobs:
           DATABASE_URL: postgresql://wellmatch:wellmatch@localhost:5432/wellmatch_test
           JWT_SECRET: ci-test-secret
           REDIS_URL: redis://localhost:6379
+
+  mobile-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npm test -- --ci --runInBand
