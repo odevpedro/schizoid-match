@@ -5,20 +5,12 @@ import { AppModule } from '../../src/app.module';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { User } from '../../src/modules/users/entities/user.entity';
-import { UserPreferences } from '../../src/modules/users/entities/user-preferences.entity';
-import { PublicWellnessProfile } from '../../src/modules/matching/entities/public-wellness-profile.entity';
-import { Match } from '../../src/modules/matching/entities/match.entity';
-import { SwipeHistory } from '../../src/modules/matching/entities/swipe-history.entity';
-import { Block } from '../../src/modules/moderation/entities/block.entity';
-import { Report } from '../../src/modules/moderation/entities/report.entity';
-import { ChatMessage } from '../../src/modules/chat/entities/chat-message.entity';
-import { ConsentRecord } from '../../src/modules/health/entities/consent-record.entity';
 
 /**
  * Integration tests for WellMatch v0.2.0
  *
  * These tests require a running PostgreSQL database.
- * They use the same .env configuration as the application.
+ * Set DATABASE_URL explicitly to a dedicated PostgreSQL database ending in _test.
  *
  * Run with: npx jest --config jest.integration.config.js
  *
@@ -30,14 +22,7 @@ const SKIP = process.env.SKIP_INTEGRATION_TESTS === 'true';
 (SKIP ? describe.skip : describe)('WellMatch Integration Tests', () => {
   let app: INestApplication;
   let userRepo: Repository<User>;
-  let prefsRepo: Repository<UserPreferences>;
-  let wellnessRepo: Repository<PublicWellnessProfile>;
-  let matchRepo: Repository<Match>;
-  let swipeRepo: Repository<SwipeHistory>;
-  let blockRepo: Repository<Block>;
-  let reportRepo: Repository<Report>;
-  let chatRepo: Repository<ChatMessage>;
-  let consentRepo: Repository<ConsentRecord>;
+  const createdUserIds: string[] = [];
 
   let userAToken: string;
   let userBToken: string;
@@ -45,6 +30,10 @@ const SKIP = process.env.SKIP_INTEGRATION_TESTS === 'true';
   let userIdB: string;
 
   beforeAll(async () => {
+    const url = process.env.DATABASE_URL;
+    if (!url || !new URL(url).pathname.endsWith('_test')) {
+      throw new Error('Integration tests require a dedicated DATABASE_URL ending in _test');
+    }
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -54,52 +43,26 @@ const SKIP = process.env.SKIP_INTEGRATION_TESTS === 'true';
     await app.init();
 
     userRepo = app.get(getRepositoryToken(User));
-    prefsRepo = app.get(getRepositoryToken(UserPreferences));
-    wellnessRepo = app.get(getRepositoryToken(PublicWellnessProfile));
-    matchRepo = app.get(getRepositoryToken(Match));
-    swipeRepo = app.get(getRepositoryToken(SwipeHistory));
-    blockRepo = app.get(getRepositoryToken(Block));
-    reportRepo = app.get(getRepositoryToken(Report));
-    chatRepo = app.get(getRepositoryToken(ChatMessage));
-    consentRepo = app.get(getRepositoryToken(ConsentRecord));
   });
 
-  beforeEach(async () => {
-    await Promise.all([
-      swipeRepo.delete({}),
-      matchRepo.delete({}),
-      chatRepo.delete({}),
-      reportRepo.delete({}),
-      blockRepo.delete({}),
-      consentRepo.delete({}),
-      wellnessRepo.delete({}),
-      prefsRepo.delete({}),
-      userRepo.delete({}),
-    ]);
+  afterEach(async () => {
+    // Foreign keys cascade to the profiles, swipes and matches of these users.
+    if (createdUserIds.length > 0) {
+      await userRepo.delete(createdUserIds);
+      createdUserIds.length = 0;
+    }
   });
 
   afterAll(async () => {
-    await Promise.all([
-      swipeRepo.delete({}),
-      matchRepo.delete({}),
-      chatRepo.delete({}),
-      reportRepo.delete({}),
-      blockRepo.delete({}),
-      consentRepo.delete({}),
-      wellnessRepo.delete({}),
-      prefsRepo.delete({}),
-      userRepo.delete({}),
-    ]);
-    await app.close();
+    await app?.close();
   });
-
-  // ─── Registration ────────────────────────────────────────────────────
 
   async function registerUser(email: string, name: string) {
     const res = await request(app.getHttpServer())
       .post('/auth/register')
       .send({ email, password: 'Test@123456', name, birthdate: '1995-06-15' })
       .expect(201);
+    createdUserIds.push(res.body.user.id);
     return res.body as any;
   }
 

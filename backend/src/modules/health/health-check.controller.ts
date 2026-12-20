@@ -1,4 +1,4 @@
-import { Controller, Get, HttpException, HttpStatus } from '@nestjs/common';
+import { Controller, Get, HttpException, HttpStatus, OnModuleDestroy } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -7,7 +7,7 @@ import Redis from 'ioredis';
 
 @ApiTags('system')
 @Controller()
-export class HealthCheckController {
+export class HealthCheckController implements OnModuleDestroy {
   private redis: Redis | null = null;
 
   constructor(
@@ -18,6 +18,10 @@ export class HealthCheckController {
     if (redisUrl) {
       this.redis = new Redis(redisUrl, { lazyConnect: true, maxRetriesPerRequest: 0 });
     }
+  }
+
+  onModuleDestroy() {
+    this.redis?.disconnect();
   }
 
   @Get('health')

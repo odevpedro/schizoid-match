@@ -58,12 +58,22 @@ jobs:
         run: npm test
 
   integration-tests:
+    timeout-minutes: 12
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: backend
 
     services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 5
       postgres:
         image: timescale/timescaledb:latest-pg16
         env:
