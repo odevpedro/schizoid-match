@@ -43,7 +43,7 @@ describe('MatchingService', () => {
   const mockMatchRepo = {};
   const mockProfileRepo = {};
   const mockPrefsRepo = {};
-  const mockUserRepo = {};
+  const mockUserRepo = { findOne: jest.fn().mockResolvedValue(null) };
   const mockBlockRepo = { find: jest.fn().mockResolvedValue([]) };
 
   const mockAuditService = {
@@ -93,6 +93,8 @@ describe('MatchingService', () => {
     const result = await service.swipe('user-1', { targetUserId: 'user-2', direction: 'like' });
     expect(result.matched).toBe(true);
     expect(result.matchId).toBe('new-match-id');
+    expect(mockUserRepo.findOne).toHaveBeenCalledWith({ where: { id: 'user-2' } });
+    expect(mockUserRepo.findOne).toHaveBeenCalledWith({ where: { id: 'user-1' } });
   });
 
   it('should not create match on non-mutual like', async () => {

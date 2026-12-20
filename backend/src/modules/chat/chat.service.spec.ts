@@ -4,6 +4,8 @@ import { Repository } from 'typeorm';
 import { ChatService } from './chat.service';
 import { ChatMessage } from './entities/chat-message.entity';
 import { Match } from '../matching/entities/match.entity';
+import { User } from '../users/entities/user.entity';
+import { NotificationService } from '../notifications/notification.service';
 import { AuditService } from '../audit/audit.service';
 
 describe('ChatService', () => {
@@ -28,6 +30,8 @@ describe('ChatService', () => {
         ChatService,
         { provide: getRepositoryToken(ChatMessage), useClass: Repository },
         { provide: getRepositoryToken(Match), useClass: Repository },
+        { provide: getRepositoryToken(User), useValue: { findOne: jest.fn() } },
+        { provide: NotificationService, useValue: { send: jest.fn() } },
         { provide: AuditService, useValue: mockAuditService },
       ],
     }).compile();
