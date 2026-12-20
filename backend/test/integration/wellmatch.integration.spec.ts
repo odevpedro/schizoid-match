@@ -366,11 +366,20 @@ const SKIP = process.env.SKIP_INTEGRATION_TESTS === 'true';
       .send({ metricTypes: ['steps'] })
       .expect(201);
 
-    // Profile might have changed - just verify consent was recorded
-    const consents = await request(app.getHttpServer())
-      .get('/health/consents')
+    const profileAfter = await request(app.getHttpServer())
+      .get('/users/me/wellness-profile')
       .set('Authorization', `Bearer ${reg.access_token}`)
       .expect(200);
-    expect(Array.isArray(consents.body)).toBe(true);
+    expect(profileAfter.body.scoreConfidence).toBe('low');
+    expect(profileAfter.body.activityLevel).toBeNull();
+
+    const consents = await request(app.getHttpServer())
+      .get('/health/consent')
+      .set('Authorization', `Bearer ${reg.access_token}`)
+      .expect(200);
+    expect(consents.body).toEqual(expect.arrayContaining([
+      expect.objectContaining({ metricType: 'steps', permissionStatus: 'revoked' }),
+      expect.objectContaining({ metricType: 'sleep', permissionStatus: 'granted' }),
+    ]));
   });
 });
