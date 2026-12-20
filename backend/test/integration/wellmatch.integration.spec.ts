@@ -315,7 +315,7 @@ const SKIP = process.env.SKIP_INTEGRATION_TESTS === 'true';
 
     // Chat should reject
     await request(app.getHttpServer())
-      .post('/chat/messages')
+      .post('/chat/send')
       .set('Authorization', `Bearer ${regA.access_token}`)
       .send({ matchId: matchRes.body.matchId, message: 'Hello' })
       .expect(403);

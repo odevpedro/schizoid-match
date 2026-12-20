@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { MoreThanOrEqual, Repository } from 'typeorm';
 import { ChatService } from './chat.service';
 import { ChatMessage } from './entities/chat-message.entity';
 import { Match } from '../matching/entities/match.entity';
@@ -57,6 +57,21 @@ describe('ChatService', () => {
     jest.spyOn(matchRepo, 'findOne').mockResolvedValue({ ...mockMatch, status: 'blocked' } as any);
     const result = await service.validateMatchAccess('match-1', 'user-1');
     expect(result).toBe(false);
+  });
+
+  it('counts only messages sent since local midnight for the daily limit', async () => {
+    jest.useFakeTimers().setSystemTime(new Date(2026, 5, 10, 16, 30));
+    try {
+      jest.spyOn(matchRepo, 'findOne').mockResolvedValue(mockMatch as Match);
+      const count = jest.spyOn(messageRepo, 'count').mockResolvedValue(Number.MAX_SAFE_INTEGER);
+      await expect(service.sendMessage('user-1', { matchId: 'match-1', message: 'Hello' }))
+        .rejects.toThrow('Daily message limit');
+      expect(count).toHaveBeenCalledWith({
+        where: { senderId: 'user-1', timestamp: MoreThanOrEqual(new Date(2026, 5, 10)) },
+      });
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('should return wellness suggestions deterministically', () => {
