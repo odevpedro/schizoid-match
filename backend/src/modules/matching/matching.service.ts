@@ -152,7 +152,7 @@ export class MatchingService {
         targetUserId: dto.targetUserId,
         direction: dto.direction,
       });
-      await queryRunner.manager.save(swipe);
+      const savedSwipe = await queryRunner.manager.save(swipe);
 
       if (dto.direction === 'like' || dto.direction === 'super_like') {
         const theirLike = await queryRunner.manager.findOne(SwipeHistory, {
@@ -169,6 +169,7 @@ export class MatchingService {
 
           if (existingMatch) {
             await queryRunner.commitTransaction();
+            this.recommendationService?.cacheInteraction(savedSwipe);
             return { matched: true, matchId: existingMatch.id };
           }
 
@@ -197,7 +198,7 @@ export class MatchingService {
           const saved = await queryRunner.manager.save(match);
           await queryRunner.commitTransaction();
           await this.auditService.record({ userId, eventType: 'match_created', resourceType: 'match', resourceId: saved.id, metadata: { targetUserId: dto.targetUserId, score: scoreCompatibility } });
-          await this.recommendationService?.recordInteraction(userId, dto.targetUserId, dto.direction);
+          this.recommendationService?.cacheInteraction(savedSwipe);
           this.chatGateway?.notifyMatch(userId, dto.targetUserId, saved.id);
 
           const targetUser = await this.userRepo.findOne({ where: { id: dto.targetUserId } });
@@ -223,10 +224,12 @@ export class MatchingService {
       }
 
       await queryRunner.commitTransaction();
-      await this.recommendationService?.recordInteraction(userId, dto.targetUserId, dto.direction);
+      this.recommendationService?.cacheInteraction(savedSwipe);
       return { matched: false };
     } catch (err) {
-      await queryRunner.rollbackTransaction();
+      if (queryRunner.isTransactionActive) {
+        await queryRunner.rollbackTransaction();
+      }
       throw err;
     } finally {
       await queryRunner.release();

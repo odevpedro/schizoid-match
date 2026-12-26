@@ -95,13 +95,13 @@ export class HealthService {
     const profile = await this.wellnessRepo.findOne({ where: { userId } });
     if (!profile) return;
 
-    const metricToField: Record<string, string> = {
-      steps: 'activity_level',
-      sleep: 'sleep_routine_band',
-      activity: 'activity_consistency_band',
-      heart_rate: 'score_confidence',
-      hrv: 'score_confidence',
-      vo2max: 'score_confidence',
+    const metricToField: Record<string, keyof PublicWellnessProfile> = {
+      steps: 'activityLevel',
+      sleep: 'sleepRoutineBand',
+      activity: 'activityConsistencyBand',
+      heart_rate: 'scoreConfidence',
+      hrv: 'scoreConfidence',
+      vo2max: 'scoreConfidence',
     };
 
     const fieldsToNullify = metricTypes
@@ -111,7 +111,7 @@ export class HealthService {
     if (fieldsToNullify.length > 0) {
       const updateData: Record<string, null | string> = {};
       fieldsToNullify.forEach((f) => { updateData[f] = null; });
-      updateData.score_confidence = 'low';
+      updateData.scoreConfidence = 'low';
       await this.wellnessRepo.update({ userId }, updateData as any);
     }
   }

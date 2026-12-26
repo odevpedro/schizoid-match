@@ -45,14 +45,7 @@ export class RecommendationService implements OnModuleInit {
   async onModuleInit() {
     const all = await this.swipeRepo.find();
     for (const row of all) {
-      if (!this.interactions.has(row.userId)) {
-        this.interactions.set(row.userId, []);
-      }
-      this.interactions.get(row.userId)!.push({
-        targetUserId: row.targetUserId,
-        direction: row.direction,
-        timestamp: row.timestamp,
-      });
+      this.cacheInteraction(row);
     }
   }
 
@@ -104,26 +97,11 @@ export class RecommendationService implements OnModuleInit {
     return scored.map((s) => s.candidate);
   }
 
-  async recordInteraction(
-    userId: string,
-    targetUserId: string,
-    direction: string,
-  ): Promise<void> {
-    const rec = this.swipeRepo.create({
-      userId,
-      targetUserId,
-      direction: direction as SwipeRecord['direction'],
-    });
-    await this.swipeRepo.save(rec);
-
-    if (!this.interactions.has(userId)) {
-      this.interactions.set(userId, []);
-    }
-    this.interactions.get(userId)!.push({
-      targetUserId,
-      direction: direction as SwipeRecord['direction'],
-      timestamp: rec.timestamp,
-    });
+  // The swipe is already persisted by MatchingService before updating the cache.
+  cacheInteraction({ userId, targetUserId, direction, timestamp }: SwipeHistory): void {
+    const history = this.interactions.get(userId) ?? [];
+    history.push({ targetUserId, direction, timestamp });
+    this.interactions.set(userId, history);
   }
 
   calculateEmbeddingSimilarity(profile1: any, profile2: any): number {

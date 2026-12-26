@@ -1,6 +1,6 @@
 import { Injectable, ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { MoreThanOrEqual, Repository } from 'typeorm';
 import { ChatMessage } from './entities/chat-message.entity';
 import { Match } from '../matching/entities/match.entity';
 import { User } from '../users/entities/user.entity';
@@ -62,7 +62,7 @@ export class ChatService {
     todayStart.setHours(0, 0, 0, 0);
 
     const todayCount = await this.messageRepo.count({
-      where: { senderId: userId },
+      where: { senderId: userId, timestamp: MoreThanOrEqual(todayStart) },
     });
     if (todayCount >= DAILY_MESSAGE_LIMIT) {
       throw new BadRequestException(`Daily message limit of ${DAILY_MESSAGE_LIMIT} reached`);
